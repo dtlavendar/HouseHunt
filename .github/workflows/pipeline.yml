@@ -1,0 +1,60 @@
+name: pipeline
+
+on:
+  schedule:
+    - cron: "0 2 * * 0"   # Sunday 2am UTC — HUD FMR
+    - cron: "0 2 * * *"   # Nightly 2am UTC — listings ingestion
+    - cron: "0 3 * * *"   # Nightly 3am UTC — price scoring
+    - cron: "0 4 * * *"   # Nightly 4am UTC — expired cleanup
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "Which job to run"
+        required: true
+        default: "all"
+        type: choice
+        options: [all, hud_fmr, listings_api, price_score, cleanup_expired]
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      LISTINGS_API_KEY: ${{ secrets.LISTINGS_API_KEY }}
+      LISTINGS_API_HOST: ${{ secrets.LISTINGS_API_HOST }}
+      HUD_API_KEY: ${{ secrets.HUD_API_KEY }}
+      NOTIFY_WEBHOOK_URL: ${{ secrets.NOTIFY_WEBHOOK_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install pipeline deps
+        run: pip install -r pipeline/requirements.txt
+      - name: Decide job
+        id: which
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            case "${{ github.event.schedule }}" in
+              "0 2 * * 0") echo "job=hud_fmr"        >> $GITHUB_OUTPUT ;;
+              "0 2 * * *") echo "job=listings_api"   >> $GITHUB_OUTPUT ;;
+              "0 3 * * *") echo "job=price_score"    >> $GITHUB_OUTPUT ;;
+              "0 4 * * *") echo "job=cleanup_expired">> $GITHUB_OUTPUT ;;
+            esac
+          else
+            echo "job=${{ github.event.inputs.job }}" >> $GITHUB_OUTPUT
+          fi
+
+      - name: HUD FMR
+        if: steps.which.outputs.job == 'hud_fmr' || steps.which.outputs.job == 'all'
+        run: python -m pipeline.ingest.hud_fmr
+      - name: Listings API
+        if: steps.which.outputs.job == 'listings_api' || steps.which.outputs.job == 'all'
+        run: python -m pipeline.ingest.listings_api
+      - name: Price scoring
+        if: steps.which.outputs.job == 'price_score' || steps.which.outputs.job == 'all'
+        run: python -m pipeline.scoring.price_score
+      - name: Cleanup expired
+        if: steps.which.outputs.job == 'cleanup_expired' || steps.which.outputs.job == 'all'
+        run: python -m pipeline.cleanup_expired
