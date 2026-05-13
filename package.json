@@ -1,0 +1,17 @@
+{
+  "name": "househunt",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Free, ad-free US housing search with price intelligence",
+  "scripts": {
+    "dev": "pnpm --filter web dev",
+    "build": "pnpm --filter web build",
+    "lint": "pnpm --filter web lint",
+    "test": "pnpm --filter web test"
+  },
+  "engines": {
+    "node": ">=20",
+    "pnpm": ">=9"
+  },
+  "packageManager": "pnpm@9.0.0"
+}

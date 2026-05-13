@@ -1,0 +1,7 @@
+[
+  { "city": "Austin", "state": "TX" },
+  { "city": "Chicago", "state": "IL" },
+  { "city": "Seattle", "state": "WA" },
+  { "city": "New York", "state": "NY" },
+  { "city": "Los Angeles", "state": "CA" }
+]
